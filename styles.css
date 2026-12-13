@@ -1,5 +1,5 @@
 /* ============================================================================
-   ICT & ORB 雙人交易科研與復盤日誌系統 V2.0 — Midnight Dark Mode
+   ICT 雙人交易科研與復盤日誌系統 V2.6 — Midnight Dark Mode
    ============================================================================ */
 
 :root {
@@ -324,6 +324,7 @@ a:hover { text-decoration: underline; }
 /* Outcome Buttons */
 .outcome-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .outcome-group.cols-6 { grid-template-columns: repeat(6, 1fr); }
+.outcome-group.cols-7 { grid-template-columns: repeat(7, 1fr); }
 .outcome-btn {
   padding: 8px 4px; border-radius: var(--radius-sm);
   border: 1px solid var(--border); background: var(--bg-input);
@@ -334,9 +335,54 @@ a:hover { text-decoration: underline; }
 .outcome-btn[data-val="TP"].active,
 .outcome-btn[data-val="TP1"].active,
 .outcome-btn[data-val="TP2"].active { background: var(--tp-bg); border-color: var(--tp); color: #34D399; }
+.outcome-btn[data-val="D1"].active { background: rgba(249,115,22,0.16); border-color: #F97316; color: #FB923C; }
 .outcome-btn[data-val="SL"].active { background: var(--sl-bg); border-color: var(--sl); color: #FB7185; }
 .outcome-btn[data-val="BE"].active { background: var(--be-bg); border-color: var(--be); color: #FBBF24; }
 .outcome-btn[data-val="TS"].active { background: var(--ts-bg); border-color: var(--ts); color: #60A5FA; }
+
+/* Split Calculator 2x2 auto pair grid */
+.split-calc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.split-calc-col {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 7px 9px;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+.split-calc-col.is-dim { opacity: 0.48; }
+.split-calc-col.is-active { border-color: rgba(148,163,184,0.45); }
+.split-calc-col-title { font-size: 11px; font-weight: 800; color: var(--text-sub); margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+.split-calc-col-title.d1 { color: #FB923C; }
+.split-calc-col-title.tp1, .split-calc-col-title.tp2 { color: #34D399; }
+.split-calc-col-title.rem { color: #93C5FD; }
+.split-calc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.split-calc-pair .field { margin-bottom: 0; }
+.split-calc-pair .field label { font-size: 10.5px; color: var(--text-muted); }
+.split-calc-pair .input { padding: 6px 8px; font-size: 12px; }
+.split-preset-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; align-items: center; }
+.split-preset-btn {
+  padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700;
+  background: var(--bg-input); border: 1px solid var(--border); color: var(--text-sub);
+  cursor: pointer; transition: var(--transition);
+}
+.split-preset-btn:hover { border-color: var(--ts); color: #93C5FD; }
+.split-calc-summary {
+  margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--border);
+  font-size: 11.5px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.split-calc-summary strong { font-size: 12.5px; }
+.split-calc-summary.is-error { color: #FB7185; }
+.risk-auto-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.28);
+  border-radius: var(--radius-sm); padding: 7px 10px; margin-bottom: 10px;
+  font-size: 11.5px; color: var(--text-sub);
+}
+.risk-auto-bar strong { color: #93C5FD; }
+.risk-auto-inline { display: flex; align-items: center; gap: 6px; }
+.risk-auto-inline input { width: 82px; padding: 4px 7px; font-size: 12px; }
+@media (max-width: 680px) {
+  .split-calc-grid { grid-template-columns: 1fr; }
+  .outcome-group.cols-7 { grid-template-columns: repeat(4, 1fr); }
+}
 
 /* Badges */
 .badge {
@@ -344,6 +390,7 @@ a:hover { text-decoration: underline; }
   padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; white-space: nowrap;
 }
 .badge-TP, .badge-TP1, .badge-TP2 { background: var(--tp-bg); color: #34D399; border: 1px solid var(--tp-border); }
+.badge-D1 { background: rgba(249,115,22,0.16); color: #FB923C; border: 1px solid rgba(249,115,22,0.45); }
 .badge-SL { background: var(--sl-bg); color: #FB7185; border: 1px solid var(--sl-border); }
 .badge-BE { background: var(--be-bg); color: #FBBF24; border: 1px solid var(--be-border); }
 .badge-TS { background: var(--ts-bg); color: #60A5FA; border: 1px solid var(--ts-border); }

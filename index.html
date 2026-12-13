@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ICT &amp; ORB 雙人交易科研與復盤日誌系統 V2</title>
-  <link rel="stylesheet" href="styles.css?v=2.0" />
+  <title>ICT 雙人交易科研與復盤日誌系統 V3.1</title>
+  <link rel="stylesheet" href="styles.css?v=3.1" />
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -17,8 +17,8 @@
       <div class="brand">
         <div class="brand-logo"><i data-lucide="crosshair"></i></div>
         <div>
-          <div class="brand-title">ICT &amp; ORB 科研中心</div>
-          <div class="brand-sub">享逸 × 緯德 V2.0</div>
+          <div class="brand-title">ICT 交易科研中心</div>
+          <div class="brand-sub">享逸 × 緯德 V3.1</div>
         </div>
       </div>
 
@@ -228,6 +228,16 @@
                   </div>
                 </div>
 
+                <!-- Position Value (U per point) & Auto 1R Risk Preview -->
+                <div class="risk-auto-bar">
+                  <div class="risk-auto-inline">
+                    <label for="trade-usd-per-pt" style="font-weight:700; color:var(--text-main); white-space:nowrap;">💰 每點幾 U</label>
+                    <input type="number" step="0.01" min="0" class="input" id="trade-usd-per-pt" placeholder="例: 2" />
+                    <span style="font-size:11px; color:var(--text-muted);">U/pt</span>
+                  </div>
+                  <div id="trade-risk-preview">填入「進場價 / SL / 每點 U」自動算 1R 風險</div>
+                </div>
+
                 <!-- Setup (Multi-select) -->
                 <div class="field">
                   <label>
@@ -252,17 +262,22 @@
 
                 <div class="form-row">
                   <div class="field">
-                    <label>TP 參考依據</label>
-                    <select class="select" id="trade-tp-basis"></select>
+                    <label>TP1 參考依據</label>
+                    <select class="select" id="trade-tp1-basis"></select>
                   </div>
                   <div class="field">
-                    <label>進場截圖（貼連結或上傳圖片）</label>
-                    <div class="shot-upload-row">
-                      <input type="text" class="input" id="trade-screenshot" placeholder="貼連結 / Ctrl+V / 上傳" />
-                      <button type="button" class="btn btn-sm" data-upload-target="trade-screenshot" title="上傳截圖圖片"><i data-lucide="image-plus"></i> 上傳</button>
-                    </div>
-                    <div class="shot-thumb-wrap" id="trade-screenshot-preview" style="display:none;"></div>
+                    <label>TP2 參考依據</label>
+                    <select class="select" id="trade-tp2-basis"></select>
                   </div>
+                </div>
+
+                <div class="field">
+                  <label>進場截圖（貼連結 / Ctrl+V / 上傳）</label>
+                  <div class="shot-upload-row">
+                    <input type="text" class="input" id="trade-screenshot" placeholder="貼連結 / Ctrl+V / 上傳" />
+                    <button type="button" class="btn btn-sm" data-upload-target="trade-screenshot" title="上傳截圖圖片"><i data-lucide="image-plus"></i> 上傳</button>
+                  </div>
+                  <div class="shot-thumb-wrap" id="trade-screenshot-preview" style="display:none;"></div>
                 </div>
 
                 <div class="field">
@@ -535,6 +550,7 @@
                 <option value="TP">TP</option>
                 <option value="TP1">TP1</option>
                 <option value="TP2">TP2</option>
+                <option value="D1">D1 (危險位)</option>
                 <option value="TS">TS</option>
                 <option value="BE">BE</option>
                 <option value="SL">SL</option>
@@ -566,15 +582,75 @@
         <input type="hidden" id="settle-trade-id" />
 
         <div class="field">
-          <label>實際結束結果（單選）</label>
-          <div class="outcome-group cols-6" id="settle-outcome-seg">
+          <label>實際結束結果（可複選，例：D1 + BE、TP1 + D1）</label>
+          <div class="outcome-group cols-7" id="settle-outcome-seg">
             <button type="button" class="outcome-btn active" data-val="TP">TP<span>止盈</span></button>
             <button type="button" class="outcome-btn" data-val="TP1">TP1<span>一標</span></button>
             <button type="button" class="outcome-btn" data-val="TP2">TP2<span>二標</span></button>
+            <button type="button" class="outcome-btn" data-val="D1">D1<span>危險位</span></button>
             <button type="button" class="outcome-btn" data-val="TS">TS<span>追蹤</span></button>
             <button type="button" class="outcome-btn" data-val="BE">BE<span>保本</span></button>
             <button type="button" class="outcome-btn" data-val="SL">SL<span>止損</span></button>
           </div>
+        </div>
+
+        <!-- Optional D1/TP1/TP2/Remainder Auto Weighted R Calculator -->
+        <div class="buff-group-box" style="margin-bottom:12px;">
+          <div class="buff-group-label" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+            <span>🧮 分批自動計算機（輸入即自動重算，尾倉 % 自動補齊 100%）</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-calc-split-r" style="padding:2px 8px; font-size:11px; color:#60A5FA;">重新套用 R</button>
+          </div>
+          <div class="split-preset-row">
+            <span style="font-size:10.5px; color:var(--text-muted);">快捷比例：</span>
+            <button type="button" class="split-preset-btn" data-preset="100">單一 100%</button>
+            <button type="button" class="split-preset-btn" data-preset="50-50">50 / 50</button>
+            <button type="button" class="split-preset-btn" data-preset="25-25-50">25 / 25 / 50</button>
+            <button type="button" class="split-preset-btn" data-preset="d1-20-30-50">D1 20 / TP1 30 / 尾倉 50</button>
+          </div>
+          <div class="split-calc-grid">
+            <div class="split-calc-col" id="calc-col-d1">
+              <div class="split-calc-col-title d1"><span>D1 危險位</span><span style="font-weight:500; opacity:0.8;">選填</span></div>
+              <div class="split-calc-pair">
+                <div class="field"><label>倉位 %</label><input type="number" step="5" min="0" max="100" class="input" id="calc-d1-pct" placeholder="0" /></div>
+                <div class="field"><label>R 值</label><input type="number" step="0.1" class="input" id="calc-d1-r" placeholder="例 0.5" /></div>
+              </div>
+            </div>
+            <div class="split-calc-col" id="calc-col-tp1">
+              <div class="split-calc-col-title tp1"><span>TP1</span><span id="calc-tp1-auto-tag" style="font-weight:500; opacity:0.8;"></span></div>
+              <div class="split-calc-pair">
+                <div class="field"><label>倉位 %</label><input type="number" step="5" min="0" max="100" class="input" id="calc-tp1-pct" placeholder="0" /></div>
+                <div class="field"><label>R 值</label><input type="number" step="0.1" class="input" id="calc-tp1-r" placeholder="2.0" /></div>
+              </div>
+            </div>
+            <div class="split-calc-col" id="calc-col-tp2">
+              <div class="split-calc-col-title tp2"><span>TP2</span><span id="calc-tp2-auto-tag" style="font-weight:500; opacity:0.8;"></span></div>
+              <div class="split-calc-pair">
+                <div class="field"><label>倉位 %</label><input type="number" step="5" min="0" max="100" class="input" id="calc-tp2-pct" placeholder="0" /></div>
+                <div class="field"><label>R 值</label><input type="number" step="0.1" class="input" id="calc-tp2-r" placeholder="4.0" /></div>
+              </div>
+            </div>
+            <div class="split-calc-col" id="calc-col-rem">
+              <div class="split-calc-col-title rem"><span>尾倉 / 剩餘</span><span style="font-weight:500; opacity:0.8;">自動補滿 100%</span></div>
+              <div class="split-calc-pair">
+                <div class="field"><label>倉位 %</label><input type="number" step="5" min="0" max="100" class="input" id="calc-rem-pct" placeholder="100" /></div>
+                <div class="field"><label>R 值 (SL=-1 / BE=0)</label><input type="number" step="0.1" class="input" id="calc-rem-r" placeholder="-1 或 0" /></div>
+              </div>
+            </div>
+          </div>
+          <div class="split-calc-summary" id="split-calc-summary">
+            <span id="split-calc-pct-status">目前合計：0%</span>
+            <span>自動加權：<strong id="split-calc-r-preview">—</strong></span>
+          </div>
+        </div>
+
+        <!-- Auto Position Value / 1R Sync Bar -->
+        <div class="risk-auto-bar">
+          <div class="risk-auto-inline">
+            <label for="settle-usd-per-pt" style="font-weight:700; color:var(--text-main); white-space:nowrap;">💰 每點幾 U</label>
+            <input type="number" step="0.01" min="0" class="input" id="settle-usd-per-pt" placeholder="例: 2" />
+            <span style="font-size:11px; color:var(--text-muted);">U/pt</span>
+          </div>
+          <div id="settle-risk-info">改 R / 點數 / USD 會自動互算</div>
         </div>
 
         <div class="form-row-4">
@@ -688,7 +764,7 @@
 
   <div class="toast-container" id="toast-container"></div>
 
-  <script src="config.js?v=2.3"></script>
-  <script src="app.js?v=2.3"></script>
+  <script src="config.js?v=3.1"></script>
+  <script src="app.js?v=3.1"></script>
 </body>
 </html>
