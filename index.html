@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICT &amp; ORB 雙人交易科研與復盤日誌系統 V2</title>
+  <link rel="stylesheet" href="styles.css?v=2.0" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo"><i data-lucide="crosshair"></i></div>
+        <div>
+          <div class="brand-title">ICT &amp; ORB 科研中心</div>
+          <div class="brand-sub">享逸 × 緯德 V2.0</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="daily">
+          <i data-lucide="clipboard-edit"></i>
+          <span>盤前劇本與快速開單</span>
+        </button>
+        <button class="nav-item" data-tab="open">
+          <i data-lucide="radio"></i>
+          <span>執行中 (OPEN)</span>
+          <span class="nav-badge live" id="badge-open-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="missed">
+          <i data-lucide="eye-off"></i>
+          <span>錯失機會紀錄</span>
+          <span class="nav-badge" id="badge-missed-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="analytics">
+          <i data-lucide="bar-chart-3"></i>
+          <span>雙人儀表板與 AI 復盤</span>
+        </button>
+        <button class="nav-item" data-tab="database">
+          <i data-lucide="calendar-days"></i>
+          <span>每日歷史與 CSV</span>
+          <span class="nav-badge" id="badge-total-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-pill">
+          <span class="sync-dot" id="sync-dot"></span>
+          <span id="sync-status-text">連線中...</span>
+        </div>
+        <button class="btn btn-sm" id="btn-open-cloud-modal" style="width:100%;">
+          <i data-lucide="cloud"></i> 雲端與 AI 設定
+        </button>
+        <button class="btn btn-sm btn-emerald" id="btn-sidebar-export-csv" style="width:100%;">
+          <i data-lucide="download"></i> 一鍵匯出 Excel CSV
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="btn-mobile-menu"><i data-lucide="menu"></i></button>
+          <div>
+            <div class="page-title" id="topbar-title">盤前劇本與快速開單</div>
+            <div class="page-sub" id="topbar-sub">先選進場條件與 TP1/TP2，結束後到「執行中」按結算</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="trader-switcher" id="global-trader-switcher">
+            <button class="trader-btn" data-trader="享逸">享逸</button>
+            <button class="trader-btn" data-trader="緯德">緯德</button>
+            <button class="trader-btn active" data-trader="ALL">全部總覽</button>
+          </div>
+          <input type="date" class="input" id="active-date-input" style="width:auto; padding:6px 10px;" />
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        <div class="sample-banner" id="sample-banner" style="display:none;">
+          <span>💡 目前含系統 <strong>[範例]</strong> 演示資料。正式開始紀錄時可一鍵清除！</span>
+          <button class="btn btn-sm btn-danger" id="btn-clear-samples">清除範例資料</button>
+        </div>
+
+        <!-- ============================================================
+             TAB 1: 盤前劇本與快速開單
+             ============================================================ -->
+        <section class="tab-panel active" id="panel-daily">
+          <div class="daily-grid">
+            <!-- Module 1: Enhanced Pre-Market Playbook -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><i data-lucide="book-open-check"></i> 盤前劇本與 Bias 檢核</div>
+                  <div class="card-sub">日期：<span id="note-date-label"></span> ｜ 建立者：<strong id="note-trader-label">享逸</strong></div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn btn-sm" id="btn-note-template"><i data-lucide="file-text"></i> 模板</button>
+                  <button class="btn btn-sm btn-primary" id="btn-save-note"><i data-lucide="save"></i> 儲存劇本</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>筆記建立者</label>
+                <div class="seg-group" id="note-trader-seg">
+                  <button type="button" class="seg-btn active" data-val="享逸">享逸</button>
+                  <button type="button" class="seg-btn" data-val="緯德">緯德</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>今日偏見 (Daily Bias)</label>
+                <div class="seg-group" id="note-bias-seg">
+                  <button type="button" class="seg-btn bias-bull" data-val="看多">📈 看多</button>
+                  <button type="button" class="seg-btn bias-bear active" data-val="看空">📉 看空</button>
+                  <button type="button" class="seg-btn bias-range" data-val="區間震盪 / 觀望">⚖️ 震盪/觀望</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>判斷本日偏見的依據要素（點擊複選）</label>
+                <div class="chip-group" id="bias-evidence-container"></div>
+              </div>
+
+              <div class="field">
+                <label>市場環境標籤（複選）</label>
+                <div class="chip-group" id="env-tags-container"></div>
+              </div>
+
+              <div class="field">
+                <label>做多 / 做空劇本與反轉條件（If-Then 手寫補充）</label>
+                <textarea class="textarea" id="note-premarket" rows="4" placeholder="例：看空劇本＝先上衝 1H UOB + ES SMT → 空到 Stdv -2；劇本反轉條件＝15m 實體突破 ____ 後放棄做空轉看多..."></textarea>
+              </div>
+
+              <div class="field">
+                <label>盤後因果復盤（收盤再補即可）</label>
+                <textarea class="textarea" id="note-postmarket" rows="3" placeholder="今日執行亮點、為何看對沒進到或提早出場..."></textarea>
+              </div>
+
+              <div class="field" style="margin-bottom:0;">
+                <label>TradingView 圖表截圖（貼連結或直接上傳圖片）</label>
+                <div class="shot-upload-row">
+                  <input type="text" class="input" id="note-chart-url" placeholder="貼連結 / Ctrl+V 貼上截圖 / 點右側上傳" />
+                  <button type="button" class="btn btn-sm" data-upload-target="note-chart-url" title="上傳截圖圖片">
+                    <i data-lucide="image-plus"></i> 上傳
+                  </button>
+                  <a class="btn btn-sm" id="note-chart-open" href="#" target="_blank" rel="noopener" style="display:none;">
+                    <i data-lucide="external-link"></i> 開啟
+                  </a>
+                </div>
+                <div class="shot-thumb-wrap" id="note-chart-preview" style="display:none;"></div>
+              </div>
+            </div>
+
+            <!-- Module 2: Stage-1 Quick Entry (Open Trade) -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><i data-lucide="zap"></i> 快速開單（進場時填寫）</div>
+                  <div class="card-sub">送出後進入左側「執行中 (OPEN)」，平倉再按結束補結果與紀律</div>
+                </div>
+                <button class="btn btn-sm btn-ghost" id="btn-reset-trade-form" style="display:none;">取消編輯</button>
+              </div>
+
+              <form id="trade-form">
+                <input type="hidden" id="editing-trade-id" value="" />
+
+                <div class="form-row">
+                  <div class="field">
+                    <label>交易員</label>
+                    <div class="seg-group" id="trade-trader-seg">
+                      <button type="button" class="seg-btn active" data-val="享逸">享逸</button>
+                      <button type="button" class="seg-btn" data-val="緯德">緯德</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>方向 (Direction)</label>
+                    <div class="seg-group" id="trade-dir-seg">
+                      <button type="button" class="seg-btn long active" data-val="LONG">做多 (Long)</button>
+                      <button type="button" class="seg-btn short" data-val="SHORT">做空 (Short)</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-row-4">
+                  <div class="field">
+                    <label>交易類型</label>
+                    <select class="select" id="trade-type"></select>
+                  </div>
+                  <div class="field">
+                    <label>品種</label>
+                    <input type="text" class="input" id="trade-symbol" value="MNQ" />
+                  </div>
+                  <div class="field">
+                    <label>交易時段</label>
+                    <select class="select" id="trade-session"></select>
+                  </div>
+                  <div class="field">
+                    <label>交易定位</label>
+                    <select class="select" id="trade-role"></select>
+                  </div>
+                </div>
+
+                <!-- Planned Price Levels -->
+                <div class="form-row-4">
+                  <div class="field">
+                    <label>進場價</label>
+                    <input type="number" step="1" class="input" id="trade-entry" placeholder="例: 26640" />
+                  </div>
+                  <div class="field">
+                    <label>預期 SL</label>
+                    <input type="number" step="1" class="input" id="trade-sl" placeholder="例: 26660" />
+                  </div>
+                  <div class="field">
+                    <label>預期 TP1</label>
+                    <input type="number" step="1" class="input" id="trade-tp1" placeholder="例: 26600" />
+                  </div>
+                  <div class="field">
+                    <label>預期 TP2</label>
+                    <input type="number" step="1" class="input" id="trade-tp2" placeholder="例: 26520" />
+                  </div>
+                </div>
+
+                <!-- Setup (Multi-select) -->
+                <div class="field">
+                  <label>
+                    <span>① 主要 Setup（可複選）</span>
+                    <span style="color:#34D399; font-weight:600;" id="selected-setup-label">已選 0 項</span>
+                  </label>
+                  <div class="chip-group" id="setup-chips-container"></div>
+                </div>
+
+                <!-- Buff / Resonance (Grouped Multi-select) -->
+                <div class="field">
+                  <label>
+                    <span>② 額外共振 / Buff 條件（分組複選，已拆開 1m / 5s SMT）</span>
+                    <span style="color:#60A5FA; font-weight:600;" id="selected-buff-count">已選 0 項</span>
+                  </label>
+                  <div id="buff-groups-container"></div>
+                  <div class="custom-add-row">
+                    <input type="text" class="input" id="custom-buff-input" placeholder="新增自訂標籤..." style="padding:6px 10px; font-size:12px;" />
+                    <button type="button" class="btn btn-sm" id="btn-add-buff-chip"><i data-lucide="plus"></i> 新增</button>
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="field">
+                    <label>TP 參考依據</label>
+                    <select class="select" id="trade-tp-basis"></select>
+                  </div>
+                  <div class="field">
+                    <label>進場截圖（貼連結或上傳圖片）</label>
+                    <div class="shot-upload-row">
+                      <input type="text" class="input" id="trade-screenshot" placeholder="貼連結 / Ctrl+V / 上傳" />
+                      <button type="button" class="btn btn-sm" data-upload-target="trade-screenshot" title="上傳截圖圖片"><i data-lucide="image-plus"></i> 上傳</button>
+                    </div>
+                    <div class="shot-thumb-wrap" id="trade-screenshot-preview" style="display:none;"></div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>進場理由 / 簡短備註（選填）</label>
+                  <input type="text" class="input" id="trade-note" placeholder="例：10:00 PO3 掃亞高 + 1m SMT，先看 TP1 低垂的奶子" />
+                </div>
+
+                <button type="submit" class="btn btn-emerald" id="btn-submit-trade" style="width:100%; padding:11px; font-size:14px;">
+                  <i data-lucide="play-circle"></i> 送出開單（加入「執行中」）
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             TAB 2: 執行中 (OPEN Trades)
+             ============================================================ -->
+        <section class="tab-panel" id="panel-open">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title"><i data-lucide="radio"></i> 執行中交易（尚未結束）</div>
+                <div class="card-sub">每筆皆以長條方式呈現；平倉後按「結束平倉」選擇 TP/TP1/TP2/SL/BE/TS、有無移動點位與盤後紀律（可暫存稍後補齊）</div>
+              </div>
+              <span class="badge badge-OPEN" id="open-count-badge">0 筆執行中</span>
+            </div>
+            <div id="open-trades-container"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             TAB 3: 錯失交易機會紀錄 (Missed Opportunities)
+             ============================================================ -->
+        <section class="tab-panel" id="panel-missed">
+          <div class="daily-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><i data-lucide="eye-off"></i> 新增錯失機會（簡化版 10 秒紀錄）</div>
+                  <div class="card-sub">追蹤「看對行情卻沒做到」的原因，算出真正的機會執行率</div>
+                </div>
+              </div>
+              <form id="missed-form">
+                <div class="form-row-3">
+                  <div class="field">
+                    <label>交易員</label>
+                    <select class="select" id="miss-trader">
+                      <option value="享逸">享逸</option>
+                      <option value="緯德">緯德</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>預期方向</label>
+                    <select class="select" id="miss-dir">
+                      <option value="LONG">做多 (Long)</option>
+                      <option value="SHORT">做空 (Short)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>符合盤前劇本</label>
+                    <select class="select" id="miss-match">
+                      <option value="是">是（計畫內）</option>
+                      <option value="否">否（計畫外）</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-row-3">
+                  <div class="field">
+                    <label>預期進場價</label>
+                    <input type="number" step="1" class="input" id="miss-entry" placeholder="26680" />
+                  </div>
+                  <div class="field">
+                    <label>假設原計畫結果</label>
+                    <select class="select" id="miss-outcome">
+                      <option value="TP">TP 達標</option>
+                      <option value="SL">SL 止損</option>
+                      <option value="BE">BE 保本</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>模擬實現 R</label>
+                    <input type="number" step="0.1" class="input" id="miss-r" placeholder="2.5" />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>未進場原因（可複選）</label>
+                  <div class="chip-group" id="miss-reasons-container"></div>
+                </div>
+
+                <div class="form-row">
+                  <div class="field">
+                    <label>截圖（貼連結或上傳圖片）</label>
+                    <div class="shot-upload-row">
+                      <input type="text" class="input" id="miss-url" placeholder="貼連結 / Ctrl+V / 上傳" />
+                      <button type="button" class="btn btn-sm" data-upload-target="miss-url" title="上傳截圖"><i data-lucide="image-plus"></i> 上傳</button>
+                    </div>
+                    <div class="shot-thumb-wrap" id="miss-url-preview" style="display:none;"></div>
+                  </div>
+                  <div class="field">
+                    <label>簡短備註</label>
+                    <input type="text" class="input" id="miss-note" placeholder="例：剛做完多單秒 TP 沒反應過來轉空" />
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-amber" style="width:100%; padding:10px;">
+                  <i data-lucide="plus-circle"></i> 記錄錯失機會
+                </button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><i data-lucide="clipboard-list"></i> 錯失機會統計與明細</div>
+                  <div class="card-sub" id="missed-summary-text">累計 0 筆</div>
+                </div>
+              </div>
+              <div id="missed-reason-stats" class="chip-group" style="margin-bottom:12px;"></div>
+              <div id="missed-list-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             TAB 4: 雙人儀表板與 AI 復盤
+             ============================================================ -->
+        <section class="tab-panel" id="panel-analytics">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <select class="select" id="analytics-type-filter" style="width:auto;">
+                <option value="ALL">全部類型</option>
+                <option value="實盤 (Vest/Topstep)">實盤 (Vest/Topstep)</option>
+                <option value="Replay 盲測">Replay 盲測</option>
+              </select>
+              <select class="select" id="analytics-role-filter" style="width:auto;">
+                <option value="ALL">全部定位 (格局+Scalp)</option>
+                <option value="格局">僅看格局單</option>
+                <option value="Scalp 剝頭皮">僅看 Scalp 剝頭皮</option>
+              </select>
+            </div>
+            <span class="card-sub" id="analytics-scope-label">全部總覽（僅統計已結束交易）</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">已結算筆數</div>
+              <div class="kpi-value" id="kpi-total-trades">0</div>
+              <div class="kpi-sub" id="kpi-total-breakdown">TP 0 / TS 0 / BE 0 / SL 0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">總勝率 (TP/TP1/TP2/TS)</div>
+              <div class="kpi-value" id="kpi-win-rate">0.0%</div>
+              <div class="kpi-sub" id="kpi-win-sub">不含 BE：0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">平均 R / 期望值</div>
+              <div class="kpi-value" id="kpi-avg-r">0.00R</div>
+              <div class="kpi-sub" id="kpi-expectancy-sub">累計：0.00R</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">平均獲利兌現率</div>
+              <div class="kpi-value" id="kpi-realization">—</div>
+              <div class="kpi-sub">實現 R ÷ MFE 最大浮盈 R</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">累計損益 (USD)</div>
+              <div class="kpi-value" id="kpi-total-usd">$0.00</div>
+              <div class="kpi-sub" id="kpi-total-pts">累計點數：0 pt</div>
+            </div>
+          </div>
+
+          <!-- Built-in AI Research Assistant -->
+          <div class="card" style="margin-bottom:18px; border-color:rgba(59,130,246,0.32);">
+            <div class="card-header">
+              <div>
+                <div class="card-title"><i data-lucide="sparkles"></i> 🤖 AI 科研復盤助手</div>
+                <div class="card-sub">內建免金鑰診斷引擎（一鍵產出）；亦可於「雲端與 AI 設定」填入 Gemini API Key 自由問答</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" id="btn-ai-diagnose"><i data-lucide="wand-2"></i> 一鍵產出診斷報告</button>
+                <button class="btn btn-sm" id="btn-ai-copy"><i data-lucide="copy"></i> 複製報告</button>
+              </div>
+            </div>
+            <div class="ai-report-box" id="ai-report-box">點擊「一鍵產出診斷報告」，系統會自動分析目前的 Setup 表現、1m vs 5s SMT 差異、順勢 vs 逆勢勝率、獲利兌現率與最傷荷包的違規習慣！</div>
+            <div class="custom-add-row" style="margin-top:10px;">
+              <input type="text" class="input" id="ai-question-input" placeholder="進階問答（需先在設定填入免費 Gemini API Key）：例「幫我檢討為什麼本週逆勢單一直虧？」" />
+              <button class="btn btn-sm btn-emerald" id="btn-ai-ask"><i data-lucide="send"></i> 提問 AI</button>
+            </div>
+          </div>
+
+          <div class="analytics-row">
+            <div class="card">
+              <div class="card-header"><div class="card-title"><i data-lucide="pie-chart"></i> 出場結果分布</div></div>
+              <div class="chart-box"><canvas id="chart-outcome-pie"></canvas></div>
+              <div class="outcome-legend-grid" id="outcome-legend-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title"><i data-lucide="trophy"></i> Setup 與 Buff 勝率排行（已拆開 1m / 5s SMT）</div>
+                  <div class="card-sub">綠色標籤為「主要 Setup」，其餘為「共振 Buff」</div>
+                </div>
+              </div>
+              <div class="table-wrap" style="max-height:330px; overflow-y:auto;">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>策略 / 條件</th><th>總次數</th><th>獲利次數</th><th>勝率</th><th style="width:80px;">表現</th><th>總 R</th><th>平均 R</th>
+                    </tr>
+                  </thead>
+                  <tbody id="strategy-ranking-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Research Comparisons: Trend vs Counter-Trend, 1m vs 5s SMT, Violations -->
+          <div class="analytics-row-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title"><i data-lucide="git-compare"></i> 順逆勢 &amp; SMT 權重對照表</div></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>對照維度</th><th>筆數</th><th>勝率</th><th>總 R 值</th><th>平均 R</th></tr></thead>
+                  <tbody id="compare-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div class="card-title"><i data-lucide="shield-alert"></i> 紀律違規細項排行</div></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>違規項目</th><th>發生次數</th><th>相關總 R</th></tr></thead>
+                  <tbody id="violation-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="analytics-row-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title"><i data-lucide="cloud-sun"></i> 市場環境表現（總 R）</div></div>
+              <div class="chart-box"><canvas id="chart-env-bar"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><div class="card-title"><i data-lucide="clock"></i> 交易時段表現（總 R）</div></div>
+              <div class="chart-box"><canvas id="chart-session-bar"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             TAB 5: 每日歷史（依日期區塊分隔）與 CSV 匯出
+             ============================================================ -->
+        <section class="tab-panel" id="panel-database">
+          <div class="toolbar">
+            <div class="toolbar-group" style="flex:1; min-width:240px;">
+              <input type="text" class="input" id="db-search-input" placeholder="🔍 搜尋品種、Setup、Buff、備註、劇本..." style="max-width:280px;" />
+              <select class="select" id="db-type-filter" style="width:auto;">
+                <option value="ALL">全部類型</option>
+                <option value="實盤 (Vest/Topstep)">實盤 (Vest/Topstep)</option>
+                <option value="Replay 盲測">Replay 盲測</option>
+              </select>
+              <select class="select" id="db-outcome-filter" style="width:auto;">
+                <option value="ALL">全部結果</option>
+                <option value="TP">TP</option>
+                <option value="TP1">TP1</option>
+                <option value="TP2">TP2</option>
+                <option value="TS">TS</option>
+                <option value="BE">BE</option>
+                <option value="SL">SL</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-sm" id="btn-export-json"><i data-lucide="file-json"></i> JSON 備份</button>
+              <button class="btn btn-sm" id="btn-trigger-import-json"><i data-lucide="upload"></i> 匯入 JSON</button>
+              <input type="file" id="import-json-file" accept=".json" style="display:none;" />
+              <button class="btn btn-sm btn-emerald" id="btn-export-csv"><i data-lucide="sheet"></i> 匯出 Excel CSV</button>
+            </div>
+          </div>
+
+          <div id="db-day-groups-container"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Close / Settle Trade Modal -->
+  <div class="modal-backdrop" id="close-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>🏁 結束平倉與盤後檢核</h3>
+        <button class="close-icon-btn" id="btn-close-settle-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="settle-trade-summary" style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;"></div>
+        <input type="hidden" id="settle-trade-id" />
+
+        <div class="field">
+          <label>實際結束結果（單選）</label>
+          <div class="outcome-group cols-6" id="settle-outcome-seg">
+            <button type="button" class="outcome-btn active" data-val="TP">TP<span>止盈</span></button>
+            <button type="button" class="outcome-btn" data-val="TP1">TP1<span>一標</span></button>
+            <button type="button" class="outcome-btn" data-val="TP2">TP2<span>二標</span></button>
+            <button type="button" class="outcome-btn" data-val="TS">TS<span>追蹤</span></button>
+            <button type="button" class="outcome-btn" data-val="BE">BE<span>保本</span></button>
+            <button type="button" class="outcome-btn" data-val="SL">SL<span>止損</span></button>
+          </div>
+        </div>
+
+        <div class="form-row-4">
+          <div class="field">
+            <label>實現 R (跳 0.1)</label>
+            <input type="number" step="0.1" class="input" id="settle-r" placeholder="2.0" />
+          </div>
+          <div class="field">
+            <label>點數 pt (整數)</label>
+            <input type="number" step="1" class="input" id="settle-points" placeholder="40" />
+          </div>
+          <div class="field">
+            <label>損益 USD</label>
+            <input type="number" step="0.1" class="input" id="settle-usd" placeholder="30.0" />
+          </div>
+          <div class="field">
+            <label>最大浮盈 MFE (R)</label>
+            <input type="number" step="0.1" class="input" id="settle-mfe" placeholder="選填" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>有無移動預設點位？（可複選）</label>
+          <div class="chip-group" id="settle-move-container"></div>
+        </div>
+
+        <div class="field">
+          <label>執行紀律檢核（移至結束／盤後填寫）</label>
+          <div class="seg-group" id="settle-discipline-seg">
+            <button type="button" class="seg-btn disc-ok active" data-val="計畫內標準執行">✓ 計畫內標準執行</button>
+            <button type="button" class="seg-btn disc-bad" data-val="情緒追單或違規">! 有違規 / 情緒單</button>
+          </div>
+        </div>
+
+        <div class="field" id="settle-violations-wrap">
+          <label>違規細項標籤（有違規時勾選，可複選）</label>
+          <div class="chip-group" id="settle-violations-container"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label>平倉截圖（貼連結或上傳圖片）</label>
+            <div class="shot-upload-row">
+              <input type="text" class="input" id="settle-screenshot" placeholder="貼連結 / Ctrl+V / 上傳" />
+              <button type="button" class="btn btn-sm" data-upload-target="settle-screenshot" title="上傳截圖"><i data-lucide="image-plus"></i> 上傳</button>
+            </div>
+            <div class="shot-thumb-wrap" id="settle-screenshot-preview" style="display:none;"></div>
+          </div>
+          <div class="field">
+            <label>簡短復盤備註（可留空稍後補）</label>
+            <input type="text" class="input" id="settle-note" placeholder="例：原 TP 有到，但提早推 BE 掃掉" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="btn-settle-later" title="標記為待補齊，晚上再回來補完">暫存（稍後補齊）</button>
+        <button class="btn btn-emerald" id="btn-settle-confirm">完成結算並歸檔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud & AI Settings Modal -->
+  <div class="modal-backdrop" id="cloud-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>☁️ 雲端同步與 AI 設定</h3>
+        <button class="close-icon-btn" id="btn-close-cloud-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px;">
+          預設已讀取 <code>config.js</code> 中的 <strong>ict-study-record</strong> Firebase 連線設定。下方亦可在瀏覽器本機填入你的免費 <strong>Google Gemini API Key</strong>（僅存於本機 LocalStorage，不會寫進公開 GitHub），開啟 AI 自由問答復盤。
+        </p>
+
+        <div class="field">
+          <label>Google Gemini API Key（選填，僅本機儲存）</label>
+          <input type="password" class="input" id="ai-gemini-key" placeholder="AIzaSy...（留空仍可使用內建免金鑰報告）" />
+        </div>
+
+        <div style="border-top:1px solid var(--border); padding-top:12px; margin:12px 0 8px; font-size:12px; color:var(--text-muted);">
+          進階：Firebase 覆蓋設定（一般情況保持預設即可）
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Project ID</label><input type="text" class="input" id="fb-projectId" /></div>
+          <div class="field"><label>API Key</label><input type="text" class="input" id="fb-apiKey" /></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Auth Domain</label><input type="text" class="input" id="fb-authDomain" /></div>
+          <div class="field"><label>Collection</label><input type="text" class="input" id="fb-collection" /></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:8px;">
+          <span style="font-size:12px; color:var(--text-muted);">狀態：<strong id="modal-sync-status">連線中</strong></span>
+          <button class="btn btn-sm" id="btn-push-local-cloud">上傳本機全部資料至雲端</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="btn-cancel-cloud-modal">關閉</button>
+        <button class="btn btn-primary" id="btn-save-settings">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Shared Image Uploader + Lightbox Modal -->
+  <input type="file" id="shared-image-input" accept="image/*" style="display:none;" />
+  <div class="modal-backdrop" id="lightbox-modal">
+    <div style="position:relative; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+      <button class="btn btn-sm" id="btn-close-lightbox">關閉預覽 &times;</button>
+      <img id="lightbox-img" class="lightbox-img" src="" alt="交易截圖" />
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="config.js?v=2.3"></script>
+  <script src="app.js?v=2.3"></script>
+</body>
+</html>
